@@ -23,7 +23,7 @@ See them moving: **[novitckii.com/resources/animation-skills](https://novitckii.
 |---|---|---|
 | `/low-poly` | **PS1-era low-poly 3D.** Chunky pixels, wobbly vertices, dithering and small yellow captions. The built-in scene: a dog waits on a station platform, a train comes and goes, and he is still there in the snow. | `The dog who waited at the station for 10 years` |
 | `/minecraft` | **A blocky voxel build.** A cottage builds itself block by block on a grassy hill, the chimney slams in and the windows light up. Every texture is drawn in code. | `Build a tiny cottage block by block` |
-| `/zach-3d-films` | **The 3D cartoon explainer.** The same engine as `/zach-d-films`, under the name from the reel. | `Could ancient armour stop an arrow?` |
+| `/zach-3d-films` | **A cinematic 3D product-anatomy reel** for affiliate videos and ads: one continuous camera through a warm 3D set, the product turns to glass and each part glows as it is named, labels, gauges, karaoke captions, a CTA card. Its own engine (three.js bundled, nothing to download); comes with a finished 36 s air-purifier example. | `Bedah cara kerja air purifier HEPA` |
 | `/kurzgesagt` | **Flat-vector space.** Glowing planets with a dark crescent, twinkling stars and bright label tags. The built-in scene stacks every planet, to scale, between Earth and the Moon. | `Do all the planets fit between Earth and the Moon?` |
 | `/dan-koe` | **Black-and-white line art.** One dot grows into a hairline tree that splits in two at every step, and the tips light up. | `One choice, then the next` |
 
@@ -79,7 +79,7 @@ Open Claude Code anywhere and ask:
 
 **The quick ones** (`/graph`, `/minimalistic-graphics`, `/map-route`, `/breakdown`, `/dan-koe`, `/kurzgesagt`, `/low-poly`, `/minecraft`) work from a small JSON spec. Claude writes `name.graph.json`, runs the skill's `build.py`, and you get `name.graph.mp4` (1080x1920, 30 fps) plus `name.graph.sheet.jpg`, a contact sheet with Instagram's safe area marked. The 2D ones render in about 10 seconds, the 3D ones in about 1.5 minutes.
 
-**The two engines** (`/stick-figure`, `/zach-d-films`, also called `/zach-3d-films`) are full explainer reels. Claude copies the example project, writes the script with you, makes or takes the voiceover, times every caption to it, writes the shots in code, checks stills, and renders. Plan on a working session, not one command.
+**The engines** (`/stick-figure`, `/zach-d-films` and `/zach-3d-films`) are full explainer reels. Claude copies the example project, writes the script with you, makes or takes the voiceover, times every caption to it, writes the shots in code, checks stills, and renders. Plan on a working session, not one command.
 
 ## How it's built
 
@@ -89,6 +89,7 @@ skills/<name>/build.py          spec.json -> template.html -> HyperFrames -> mp4
 skills/<name>/template.html     the animation (GSAP, or three.js for the 3D ones)
 skills/stick-figure/engine/     canvas engine, voice + timing tools, make.sh, and the pirate reel as the template
 skills/zach-d-films/engine/     three.js engine (people, props, effects, renderer) and the armour short as the example
+skills/zach-3d-films/engine/    product-anatomy engine (continuous camera, x-ray, particles, overlays) and the air-purifier reel
 kit/anim.py                     shared: fill a template, render, snapshots, contact sheet
 kit/words.py                    word timings for a voiceover (Parakeet, on your computer)
 kit/setup.sh                    one-time setup
