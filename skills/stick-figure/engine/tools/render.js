@@ -1,6 +1,9 @@
-// run from a reel folder: node <engine>/tools/render.js stills 1.5,3.2 | segments 0,4,8 | video out.mp4
-// (Playwright comes from kit/node_modules: make.sh sets NODE_PATH, or set it yourself)
-const { chromium } = require('playwright');
+// run from a reel folder: node <engine>/tools/render.js stills 1.5,3.2 | segments 0,4,8 | video out.mp4 | camlog cam.json
+// PREVIEW=0.5 renders at half resolution (540x960) for a fast low-resolution check.
+// (Playwright comes from kit/node_modules: make.sh sets NODE_PATH; falls back to a globally installed Playwright)
+let pw; try { pw = require('playwright'); } catch (e) { pw = require(require('path').join(require('child_process').execSync('npm root -g').toString().trim(), 'playwright')); }
+const { chromium } = pw;
+const SCALE = Math.min(1, Number(process.env.PREVIEW || 1));
 const { spawn } = require('child_process');
 const fs = require('fs');
 (async () => {
@@ -29,19 +32,26 @@ const fs = require('fs');
       const tmp = `seg/shot_${String(id).padStart(2, '0')}.part.mp4`, fin = tmp.replace('.part', '');
       const ff = spawn('ffmpeg', ['-y', '-v', 'error', '-f', 'image2pipe', '-framerate', '30', '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-preset', 'medium', '-crf', '17', '-pix_fmt', 'yuv420p', '-r', '30', tmp], { stdio: ['pipe', 'inherit', 'inherit'] });
       for (let f = f0; f < f1; f++) {
-        const d = await page.evaluate(f => { renderFrame(f); return grab(.95); }, f);
+        const d = await page.evaluate(([f, sc]) => { renderFrame(f); return grab(.95, sc); }, [f, SCALE]);
         if (!ff.stdin.write(Buffer.from(d.split(',')[1], 'base64'))) await new Promise(r => ff.stdin.once('drain', r));
       }
       ff.stdin.end(); const code = await new Promise(r => ff.on('close', r));
       if (code === 0) fs.renameSync(tmp, fin); else console.log('ffmpeg failed', id);
       console.log('done shot', id, f1 - f0, 'frames');
     }
+  } else if (mode === 'camlog') {
+    // node render.js camlog cam.json -> per-frame camera, subject box and shot index for tools/camcheck.py
+    const log = [];
+    for (let f = 0; f < total; f++) log.push(await page.evaluate(f => { renderFrame(f); return window.CAM_FRAME; }, f));
+    const spans = await page.evaluate(() => ({ spans: window.SHOT_SPANS, tr: SHOTS.map(s => s.tr || 'cut') }));
+    fs.writeFileSync(process.argv[3] || 'cam.json', JSON.stringify({ fps: 30, ...spans, frames: log }));
+    console.log('camlog', log.length, 'frames');
   } else {
     const outF = process.argv[3] || 'out_silent.mp4';
     const ff = spawn('ffmpeg', ['-y', '-v', 'error', '-f', 'image2pipe', '-framerate', '30', '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-preset', 'medium', '-crf', '17', '-pix_fmt', 'yuv420p', outF], { stdio: ['pipe', 'inherit', 'inherit'] });
     const t0 = Date.now();
     for (let f = 0; f < total; f++) {
-      const d = await page.evaluate(f => { renderFrame(f); return grab(.95); }, f);
+      const d = await page.evaluate(([f, sc]) => { renderFrame(f); return grab(.95, sc); }, [f, SCALE]);
       if (!ff.stdin.write(Buffer.from(d.split(',')[1], 'base64'))) await new Promise(r => ff.stdin.once('drain', r));
       if (f % 100 === 0) console.log(`frame ${f}/${total} ${((Date.now() - t0) / 1000).toFixed(0)}s`);
     }

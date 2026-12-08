@@ -41,26 +41,36 @@ function renderShot(ctx, i, t) {
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
   ctx.save(); s.draw(ctx, t - s.start, t); ctx.restore();
 }
-function blit(src, dx, blur) {
-  // horizontal motion blur by averaging shifted copies
-  const n = blur > 2 ? 9 : 1;
+function blit(src, dx, blur, vert = false) {
+  // directional motion blur by averaging shifted copies (only during whips; 1 copy otherwise)
+  const n = blur > 2 ? 9 : 1, S = vert ? H : W;
   out.save(); out.setTransform(1, 0, 0, 1, 0, 0);
-  for (let k = 0; k < n; k++) { const off = n > 1 ? (k / (n - 1) - .5) * blur : 0; out.globalAlpha = 1 / (k + 1); const x = dx + off; out.drawImage(src, x, 0); if (x > 0) out.drawImage(src, x - W, 0); if (x < 0) out.drawImage(src, x + W, 0); }
+  for (let k = 0; k < n; k++) {
+    const off = n > 1 ? (k / (n - 1) - .5) * blur : 0; out.globalAlpha = 1 / (k + 1); const d = dx + off;
+    const at = v => vert ? out.drawImage(src, 0, v) : out.drawImage(src, v, 0);
+    at(d); if (d > 0) at(d - S); if (d < 0) at(d + S);
+  }
   out.restore();
 }
+// whip directions: 'whip' / 'whipL' = image leaves to the left, 'whipR' right, 'whipU' up, 'whipD' down.
+// 'cut' and 'match' are plain cuts ('match' = the camera path continues through the cut).
+const WHIP = { whip: [-1, 0], whipL: [-1, 0], whipR: [1, 0], whipU: [0, -1], whipD: [0, 1] };
 function renderFrame(f) {
   const tNew = f / FPS; const t = Math.min(toOld(tNew), SHOTS[SHOTS.length - 1].end - 1e-3);
   let i = SHOTS.findIndex(s => t >= s.start && t < s.end); if (i < 0) i = SHOTS.length - 1;
   const s = SHOTS[i];
   const WT = .2; // whip half-length (6 frames)
   out.setTransform(1, 0, 0, 1, 0, 0); out.fillStyle = '#000'; out.fillRect(0, 0, W, H);
-  let dx = 0, blur = 0, done = false;
+  let dx = 0, blur = 0, vert = false;
+  CAM.last = null; CAM.subject = null;
   // outgoing whip
-  if (s.tr === 'whip' && i < SHOTS.length - 1 && t > s.end - WT) { const p = easeIn((t - (s.end - WT)) / WT); dx = -p * 420; blur = p * 260; }
-  const prev = SHOTS[i - 1];
-  if (prev && prev.tr === 'whip' && t < s.start + WT) { const p = 1 - easeOut((t - s.start) / WT); dx = p * 420; blur = p * 260; }
+  const wo = WHIP[s.tr];
+  if (wo && i < SHOTS.length - 1 && t > s.end - WT) { const p = easeIn((t - (s.end - WT)) / WT); vert = !wo[0]; dx = (wo[0] || wo[1]) * p * (vert ? 620 : 420); blur = p * (vert ? 340 : 260); }
+  const prev = SHOTS[i - 1], wi = prev && WHIP[prev.tr];
+  if (wi && t < s.start + WT) { const p = 1 - easeOut((t - s.start) / WT); vert = !wi[0]; dx = -(wi[0] || wi[1]) * p * (vert ? 620 : 420); blur = p * (vert ? 340 : 260); }
   renderShot(bctx, i, t);
-  blit(buf, dx, blur);
+  blit(buf, dx, blur, vert);
+  window.CAM_FRAME = { f, t, shot: i, cam: CAM.last, subject: CAM.subject, whip: blur > 2 };
   // grade: vignette + grain
   out.save(); out.setTransform(1, 0, 0, 1, 0, 0);
   const g = out.createRadialGradient(540, 900, 500, 540, 960, 1250); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(10,5,20,.32)'); out.fillStyle = g; out.fillRect(0, 0, W, H);
@@ -69,4 +79,11 @@ function renderFrame(f) {
   drawCaption(out, tNew);
 }
 window.renderFrame = renderFrame; window.TOTAL_FRAMES = TOTAL_FRAMES; window.DUR = DUR;
-window.grab = (q = .93) => canvas.toDataURL('image/jpeg', q);
+// grab(q, scale): scale < 1 encodes a smaller JPEG for fast low-resolution previews
+const small = document.createElement('canvas');
+window.grab = (q = .93, scale = 1) => {
+  if (scale >= 1) return canvas.toDataURL('image/jpeg', q);
+  small.width = Math.round(W * scale / 2) * 2; small.height = Math.round(H * scale / 2) * 2;
+  const sc = small.getContext('2d'); sc.imageSmoothingQuality = 'medium'; sc.drawImage(canvas, 0, 0, small.width, small.height);
+  return small.toDataURL('image/jpeg', q);
+};
