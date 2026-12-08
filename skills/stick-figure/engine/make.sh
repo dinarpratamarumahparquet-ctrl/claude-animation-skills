@@ -12,7 +12,7 @@
 #   AUDIO_ONLY=1 make.sh ~/reels/pirate    # remix the sound only (reuses the last picture)
 set -euo pipefail
 ENGINE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-KIT="$(cd "$ENGINE/../../../kit" && pwd)"
+KIT="$(cd "$ENGINE/../../../kit" 2>/dev/null && pwd || echo "$ENGINE/../../../kit")"   # absent when the skill is installed on its own
 DIR="$(cd "${1:?usage: make.sh <reel-folder> [kokoro|elevenlabs|file]}" && pwd)"
 VOICE="${2:-keep}"
 WORDS_JSON="${3:-}"; [ -n "$WORDS_JSON" ] && WORDS_JSON="$(cd "$(dirname "$WORDS_JSON")" && pwd)/$(basename "$WORDS_JSON")"
