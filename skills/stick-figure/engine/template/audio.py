@@ -1,5 +1,9 @@
-import numpy as np, soundfile as sf, json
-from scipy import signal
+import numpy as np, json
+try:
+    import soundfile as sf
+    from scipy import signal
+except ImportError:  # numpy + ffmpeg only (make.sh puts engine/tools on PYTHONPATH)
+    from npaudio import sf, signal
 SR = 44100
 import json as _j, os as _os
 WARP = _j.load(open('audio/warp.json')) if _os.path.exists('audio/warp.json') else None
